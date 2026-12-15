@@ -1,0 +1,212 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tic-Tac-Toe</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; color: #172033; background: linear-gradient(145deg, #eef5ff, #f8f3ff); }
+    main { width: min(100%, 440px); padding: 30px; text-align: center; background: #fff; border-radius: 24px; box-shadow: 0 18px 55px #26385820; }
+    h1 { margin: 0 0 6px; font-size: clamp(2rem, 8vw, 2.7rem); }
+    .intro { margin: 0 0 22px; color: #667085; }
+    .home-link { display: inline-block; margin-bottom: 14px; color: #5264d8; font-weight: 650; text-decoration: none; }
+    .home-link:hover, .home-link:focus { text-decoration: underline; }
+    .difficulty-control { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 18px; color: #475467; }
+    .difficulty-control select { padding: 8px 10px; border: 1px solid #d0d5dd; border-radius: 9px; font: inherit; }
+    .scoreboard { display: flex; justify-content: center; gap: 12px; margin-bottom: 18px; }
+    .score { min-width: 115px; padding: 10px 14px; border-radius: 14px; background: #f3f6fb; color: #475467; }
+    .score strong { display: block; color: #172033; font-size: 1.4rem; }
+    #status { min-height: 1.6em; margin: 14px 0; font-weight: 650; }
+    .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(100%, 330px); margin: 0 auto 20px; }
+    .cell { aspect-ratio: 1; border: 0; border-radius: 16px; background: #f1f5fb; color: #5264d8; font-size: clamp(2.6rem, 15vw, 4rem); font-weight: 750; cursor: pointer; transition: transform .12s, background .12s; }
+    .cell:hover:enabled { transform: translateY(-2px); background: #e7edff; }
+    .cell:focus-visible, button:focus-visible { outline: 3px solid #5264d8; outline-offset: 3px; }
+    .cell.computer { color: #e66e80; }
+    .cell:disabled { cursor: default; }
+    .actions { display: flex; justify-content: center; gap: 10px; }
+    .actions button { border: 0; border-radius: 12px; padding: 11px 16px; font: inherit; font-weight: 650; cursor: pointer; }
+    #next-round { color: white; background: #5264d8; }
+    #new-match { color: #475467; background: #eef1f6; }
+    button:disabled { opacity: .45; cursor: default !important; }
+    .note { margin: 17px 0 0; color: #7a8495; font-size: .88rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="home-link" href="index.html">← Home</a>
+    <h1>Tic-Tac-Toe</h1>
+    <p class="intro">You’re X. The computer is O. First to 3 round wins takes the match.</p>
+    <div class="difficulty-control">
+      <label for="difficulty">Computer difficulty</label>
+      <select id="difficulty">
+        <option value="easy">Easy</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+    </div>
+    <section class="scoreboard" aria-label="Match score">
+      <div class="score">You<strong id="player-score">0</strong></div>
+      <div class="score">Computer<strong id="computer-score">0</strong></div>
+    </section>
+    <p id="status" role="status" aria-live="polite">Your turn. Choose a square.</p>
+    <div class="board" role="group" aria-label="Tic-tac-toe board">
+      <button class="cell" aria-label="Row 1, column 1" data-cell="0"></button>
+      <button class="cell" aria-label="Row 1, column 2" data-cell="1"></button>
+      <button class="cell" aria-label="Row 1, column 3" data-cell="2"></button>
+      <button class="cell" aria-label="Row 2, column 1" data-cell="3"></button>
+      <button class="cell" aria-label="Row 2, column 2" data-cell="4"></button>
+      <button class="cell" aria-label="Row 2, column 3" data-cell="5"></button>
+      <button class="cell" aria-label="Row 3, column 1" data-cell="6"></button>
+      <button class="cell" aria-label="Row 3, column 2" data-cell="7"></button>
+      <button class="cell" aria-label="Row 3, column 3" data-cell="8"></button>
+    </div>
+    <div class="actions">
+      <button id="next-round" disabled>Next round</button>
+      <button id="new-match">New match</button>
+    </div>
+    <p class="note">Tied rounds don’t count toward either score.</p>
+  </main>
+  <script>
+    const cells = [...document.querySelectorAll('.cell')];
+    const statusText = document.querySelector('#status');
+    const playerScoreText = document.querySelector('#player-score');
+    const computerScoreText = document.querySelector('#computer-score');
+    const nextRoundButton = document.querySelector('#next-round');
+    const difficultySelect = document.querySelector('#difficulty');
+    const winLines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    let board = Array(9).fill('');
+    let playerScore = 0;
+    let computerScore = 0;
+    let roundFinished = false;
+    let matchFinished = false;
+
+    function winner(state) {
+      for (const [a,b,c] of winLines) {
+        if (state[a] && state[a] === state[b] && state[a] === state[c]) return state[a];
+      }
+      return null;
+    }
+
+    function render() {
+      cells.forEach((cell, index) => {
+        cell.textContent = board[index];
+        cell.classList.toggle('computer', board[index] === 'O');
+        cell.disabled = Boolean(board[index]) || roundFinished || matchFinished;
+      });
+      playerScoreText.textContent = playerScore;
+      computerScoreText.textContent = computerScore;
+      nextRoundButton.disabled = !roundFinished || matchFinished;
+    }
+
+    function finishRound(result) {
+      roundFinished = true;
+      if (result === 'X') {
+        playerScore++;
+        statusText.textContent = playerScore === 3 ? 'You won the match! Start a new match to play again.' : 'You won this round!';
+      } else if (result === 'O') {
+        computerScore++;
+        statusText.textContent = computerScore === 3 ? 'The computer won the match. Start a new match to play again.' : 'The computer won this round.';
+      } else {
+        statusText.textContent = 'This round is a tie. Tied rounds don’t count; play another round.';
+      }
+      if (playerScore === 3 || computerScore === 3) matchFinished = true;
+      render();
+    }
+
+    function minimax(state, isComputerTurn, depth) {
+      const result = winner(state);
+      if (result === 'O') return 10 - depth;
+      if (result === 'X') return depth - 10;
+      if (state.every(Boolean)) return 0;
+
+      const openSquares = state.map((value, index) => value ? -1 : index).filter(index => index !== -1);
+      if (isComputerTurn) {
+        let bestScore = -Infinity;
+        for (const index of openSquares) {
+          state[index] = 'O';
+          bestScore = Math.max(bestScore, minimax(state, false, depth + 1));
+          state[index] = '';
+        }
+        return bestScore;
+      }
+
+      let bestScore = Infinity;
+      for (const index of openSquares) {
+        state[index] = 'X';
+        bestScore = Math.min(bestScore, minimax(state, true, depth + 1));
+        state[index] = '';
+      }
+      return bestScore;
+    }
+
+    function findImmediateMove(mark, openSquares) {
+      for (const index of openSquares) {
+        board[index] = mark;
+        const makesWin = winner(board) === mark;
+        board[index] = '';
+        if (makesWin) return index;
+      }
+      return null;
+    }
+
+    function computerMove() {
+      const openSquares = board.map((value, index) => value ? -1 : index).filter(index => index !== -1);
+      if (!openSquares.length) return;
+      let move;
+      if (difficultySelect.value === 'hard') {
+        let bestScore = -Infinity;
+        for (const index of openSquares) {
+          board[index] = 'O';
+          const score = minimax(board, false, 1);
+          board[index] = '';
+          if (score > bestScore) {
+            bestScore = score;
+            move = index;
+          }
+        }
+      } else if (difficultySelect.value === 'medium') {
+        move = findImmediateMove('O', openSquares);
+        if (move === null) move = findImmediateMove('X', openSquares);
+        if (move === null) move = openSquares[Math.floor(Math.random() * openSquares.length)];
+      } else {
+        move = openSquares[Math.floor(Math.random() * openSquares.length)];
+      }
+      board[move] = 'O';
+      const result = winner(board);
+      if (result || board.every(Boolean)) finishRound(result);
+      else { statusText.textContent = 'Your turn. Choose a square.'; render(); }
+    }
+
+    cells.forEach((cell) => cell.addEventListener('click', () => {
+      const index = Number(cell.dataset.cell);
+      if (board[index] || roundFinished || matchFinished) return;
+      board[index] = 'X';
+      const result = winner(board);
+      if (result || board.every(Boolean)) finishRound(result);
+      else { statusText.textContent = 'Computer is thinking…'; render(); window.setTimeout(computerMove, 250); }
+    }));
+
+    nextRoundButton.addEventListener('click', () => {
+      if (!roundFinished || matchFinished) return;
+      board = Array(9).fill('');
+      roundFinished = false;
+      statusText.textContent = 'Your turn. Choose a square.';
+      render();
+    });
+
+    document.querySelector('#new-match').addEventListener('click', () => {
+      board = Array(9).fill('');
+      playerScore = 0;
+      computerScore = 0;
+      roundFinished = false;
+      matchFinished = false;
+      statusText.textContent = 'Your turn. Choose a square.';
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>
+
